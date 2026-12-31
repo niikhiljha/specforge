@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpecForge — AI ko tez jawab dene ka jugaad chalega ya nahi, pehle jaan lo</title>
-<meta name="description" content="Ek chhota helper AI bade AI ke jawab ke agle shabd guess karta hai, bada AI unhe ek saath check karta hai. SpecForge tumhare numbers se bata deta hai ki ye jugaad jawab tez karega ya mehnat bekaar jayegi.">
+<title>SpecForge: Will a small helper model make your AI faster?</title>
+<meta name="description" content="A small helper model guesses the next words and the big model checks them in one go. SpecForge uses your numbers to show if that trick will speed up your answers or waste time.">
 <style>
 :root{--bg:#0b0f17;--panel:#121826;--panel2:#171f31;--line:#26314a;--text:#eef2fb;--muted:#9fb0cc;--accent:#5eead4;--accent2:#93c5fd;--warn:#fbbf24;--bad:#fb7185;--good:#34d399}
 *{box-sizing:border-box}
@@ -69,33 +69,33 @@ button.bigtry{font-size:16px;font-weight:800;padding:14px 22px;min-height:54px;b
 <div class="wrap">
 <header>
   <div class="kicker">SpecForge</div>
-  <h1>AI ko tez jawab dene ka jugaad <span class="hl">chalega ya nahi</span>, pehle jaan lo</h1>
-  <p class="lede">Ek chhota helper AI bade AI ke jawab ke agle shabd pehle se guess kar deta hai, aur bada AI
-  unhe ek saath check karta hai. Guess sahi nikle to jawab tez milta hai, galat nikle to mehnat bekaar jaati hai.
-  Ye page tumhare numbers se bata deta hai ki ye jugaad tumhare kaam ka hai ya nahi.</p>
+  <h1>Will a small helper model make your AI <span class="hl">faster</span>? Find out first.</h1>
+  <p class="lede">A small helper model guesses the next words of an answer. The big model then checks
+  those guesses in one go. Right guesses mean a faster answer. Wrong guesses waste time.
+  Enter your numbers below and this page tells you if the trick is worth it for you.</p>
   <div class="example">
-    <p><b>Maan lo tumhare paas</b> ek coding chatbot hai jo ek jawab dene me lagbhag 34 second leta hai.
-    Ek chhota helper uske agle shabd guess karke de, to wahi jawab lagbhag 13 second me aa sakta hai —
-    lekin sirf tab, jab guesses aksar sahi niklein. Neeche ek click me yehi example chala kar dekho.</p>
+    <p><b>Imagine you have</b> a coding chatbot that takes about 34 seconds to write one answer.
+    With a small helper guessing its next words, the same answer could take about 13 seconds.
+    That only works if the guesses are right most of the time. Run this example with one click and see the result.</p>
     <div class="tryrow">
-      <button id="tryExample" class="primary bigtry" type="button">▶ Ek click me example dekho</button>
-      <span class="note">Kuch type nahi karna — result turant neeche dikhega.</span>
+      <button id="tryExample" class="primary bigtry" type="button">▶ Try the example</button>
+      <span class="note">Nothing to type. The result appears below right away.</span>
     </div>
   </div>
 </header>
 
 <div class="grid">
   <section class="card" aria-label="Inputs">
-    <h2>1 · Apne numbers daalo — ya upar wala example chalao</h2>
+    <h2>1 · Enter your numbers or run the example above</h2>
     <div class="presets" id="presets"></div>
     <div id="controls"></div>
     <div class="actions">
       <button id="randomise" type="button">🎲 Randomise</button>
       <button id="share" type="button">🔗 Copy share link</button>
     </div>
-    <p class="hint">Sabse important number pehla wala hai: helper ke guesses kitni baar sahi nikalte hain.
-    Coding jaise predictable jawabon me ye zyada hota hai (lagbhag 0.8), kahani-kavita me kam (lagbhag 0.55).
-    Neeche technical naam bhi diye hain, taaki tum apne asli numbers daal sako.</p>
+    <p class="hint">The first number matters most. It is how often the helper guesses right.
+    Predictable answers like code score high, around 0.8. Stories and poems score lower, around 0.55.
+    The technical names are shown too, so you can enter your real numbers.</p>
   </section>
 
   <div>
@@ -103,18 +103,18 @@ button.bigtry{font-size:16px;font-weight:800;padding:14px 22px;min-height:54px;b
     <div class="kpis" id="kpis"></div>
 
     <section class="card" style="margin-top:14px">
-      <h2>2 · Ek baar me kitne shabd guess karna sabse sahi hai?</h2>
+      <h2>2 · How many words should it guess at a time?</h2>
       <canvas id="chart" width="900" height="300" aria-label="Speedup by draft length chart"></canvas>
       <div class="scroll"><table id="sweep"></table></div>
     </section>
 
     <section class="card" style="margin-top:14px">
-      <h2>3 · Agar guesses kam sahi nikle to kya hoga?</h2>
+      <h2>3 · What if the guesses are right less often?</h2>
       <div class="scroll"><table id="sensitivity"></table></div>
     </section>
 
     <section class="card" style="margin-top:14px">
-      <h2>4 · Tumhare numbers se seedhi salah</h2>
+      <h2>4 · Straight advice from your numbers</h2>
       <ul class="advice" id="advice"></ul>
       <div class="actions">
         <button id="serverCheck" class="primary" type="button">✓ Cross-check on server</button>
@@ -131,9 +131,9 @@ button.bigtry{font-size:16px;font-weight:800;padding:14px 22px;min-height:54px;b
 
 <footer>
   <p>Model: expected tokens per step E = (1 − α<sup>γ+1</sup>) / (1 − α), the standard speculative-decoding result
-  (Leviathan et al.). Acceptance is assumed independent per token, and one verification pass costs about one plain
+  (Leviathan et al.). Acceptance is assumed independent per token and one verification pass costs about one plain
   decode step plus your overhead. Measure α on real traffic before you commit GPU hours.</p>
-  <p>Built by <b>Nikhil Kumar Jha</b>, Software Engineer — Python, FastAPI, LangGraph, Graph RAG, MCP and AWS.
+  <p>Built by <b>Nikhil Kumar Jha</b>, Software Engineer. Python, FastAPI, LangGraph, Graph RAG, MCP and AWS.
   Same engine in the browser, a serverless API (<code>POST /api/plan</code>) and a FastAPI backend.</p>
 </footer>
 </div>
@@ -203,14 +203,14 @@ function plan(p){
 /*ENGINE-END*/
 
 const FIELDS = [
-  ["alpha", "Guess sahi nikalne ka chance (α)", 0, 1, 0.01, v => v.toFixed(2), "Helper ke 100 guesses me se kitne bade AI ko sahi lagte hain — 0.82 matlab 82."],
-  ["gamma", "Ek baar me kitne shabd guess kare (γ)", 1, 16, 1, v => v, ""],
-  ["target_ms_per_token", "Bade AI ka time per shabd (ms)", 5, 150, 1, v => v + " ms", "Bina jugaad ke bada AI ek shabd kitni der me likhta hai."],
-  ["draft_ms_per_token", "Chhote helper ka time per shabd (ms)", 0, 60, 0.5, v => v + " ms", "Helper jitna tez, jugaad utna faydemand."],
-  ["verify_overhead_ms", "Check karne ka extra time (ms)", 0, 30, 0.5, v => v + " ms", "Guesses ko ek saath check karne me lagne wala extra time."],
-  ["output_tokens_per_request", "Ek jawab me kitne shabd", 50, 4000, 10, v => v, ""],
-  ["requests_per_day", "Roz kitne jawab (requests/day)", 0, 200000, 500, v => v.toLocaleString("en-IN"), ""],
-  ["gpu_cost_per_hour", "Machine ka kharcha $/ghanta (GPU)", 0, 10, 0.1, v => "$" + v.toFixed(2), "Jawab dene wali machine ka ek ghante ka kharcha."],
+  ["alpha", "How often guesses are right (α)", 0, 1, 0.01, v => v.toFixed(2), "Out of 100 guesses from the helper, how many the big model accepts. 0.82 means 82."],
+  ["gamma", "Words guessed at a time (γ)", 1, 16, 1, v => v, ""],
+  ["target_ms_per_token", "Big model time per word (ms)", 5, 150, 1, v => v + " ms", "How long the big model takes to write one word on its own."],
+  ["draft_ms_per_token", "Helper model time per word (ms)", 0, 60, 0.5, v => v + " ms", "The faster the helper, the more this trick can help."],
+  ["verify_overhead_ms", "Extra checking time (ms)", 0, 30, 0.5, v => v + " ms", "Extra time spent checking the guesses in one go."],
+  ["output_tokens_per_request", "Words in one answer", 50, 4000, 10, v => v, ""],
+  ["requests_per_day", "Answers per day (requests/day)", 0, 200000, 500, v => v.toLocaleString("en-IN"), ""],
+  ["gpu_cost_per_hour", "Machine cost per hour (GPU $)", 0, 10, 0.1, v => "$" + v.toFixed(2), "What the machine that writes the answers costs for one hour."],
 ];
 const PRESETS = {
   "Coding assistant": {alpha:.82,gamma:6,target_ms_per_token:38,draft_ms_per_token:3,verify_overhead_ms:2,output_tokens_per_request:900,requests_per_day:20000,gpu_cost_per_hour:2.5},
@@ -221,7 +221,7 @@ const PRESETS = {
 };
 let state = {...PRESETS["Coding assistant"]};
 const $ = id => document.getElementById(id);
-const fmt = (v, d=2) => v === null || v === undefined ? "—" : Number(v).toLocaleString("en-IN", {minimumFractionDigits:d, maximumFractionDigits:d});
+const fmt = (v, d=2) => v === null || v === undefined ? "n/a" : Number(v).toLocaleString("en-IN", {minimumFractionDigits:d, maximumFractionDigits:d});
 let last = null;
 
 function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2600); }
@@ -256,14 +256,14 @@ function render(){
   const r = plan(state); last = r;
   const c = r.chosen, o = r.optimal;
   const heads = {
-    worth_it: [`${fmt(c.speedup)}× faster — worth it ✅`, `At α = ${fmt(state.alpha)} and γ = ${state.gamma}, each verification step yields ${fmt(c.expected_tokens)} tokens instead of 1. That is real speed, not a benchmark trick.`],
-    marginal: [`${fmt(c.speedup)}× faster — marginal ⚠️`, `It helps, but only just. A small drop in acceptance or a slower draft wipes the gain out — check the sensitivity table before committing.`],
-    barely: [`${fmt(c.speedup)}× — barely above break-even ⚠️`, `Technically faster, practically noise. Improve acceptance (better draft, domain tuning) or shorten the draft before shipping this.`],
-    skip: [`${fmt(c.speedup)}× — slower than plain decoding ❌`, `The draft guesses are costing more time than they save. Do not ship this configuration — change the draft model or drop speculative decoding here.`],
+    worth_it: [`${fmt(c.speedup)}× faster. Worth it ✅`, `At α = ${fmt(state.alpha)} and γ = ${state.gamma}, each verification step produces ${fmt(c.expected_tokens)} tokens instead of 1. That is real speed, not a trick of the test.`],
+    marginal: [`${fmt(c.speedup)}× faster. Only just ⚠️`, `It helps, but only a little. A small drop in correct guesses or a slower helper wipes out the gain. Check the table below before you commit.`],
+    barely: [`${fmt(c.speedup)}×. Barely above break-even ⚠️`, `It is faster on paper and about the same in real life. Get more guesses right or guess fewer words at a time before you ship this.`],
+    skip: [`${fmt(c.speedup)}×. Slower than plain decoding ❌`, `The guesses cost more time than they save. Do not ship this setup. Change the helper model or drop the trick here.`],
   };
   const meaning = c.speedup > 1.0
-    ? `Iska matlab hai: jo jawab pehle lagbhag ${fmt(r.request_seconds_baseline, 0)} second me aata tha, wo ab lagbhag ${fmt(r.request_seconds_speculative, 0)} second me aayega — har jawab par lagbhag ${fmt(r.request_seconds_baseline - r.request_seconds_speculative, 0)} second bachega${r.monthly_saving_usd > 0 ? `, aur machine ka kharcha bhi mahine ka lagbhag $${fmt(r.monthly_saving_usd, 0)} kam hoga` : ""}.`
-    : `Iska matlab hai: ye jugaad jawab ko tez karne ke bajaye dheema kar dega — ${fmt(r.request_seconds_baseline, 0)} second wala jawab lagbhag ${fmt(r.request_seconds_speculative, 0)} second lega. Is setting par ise mat lagao; tez helper ya kam guesses try karo.`;
+    ? `What this means: an answer that took about ${fmt(r.request_seconds_baseline, 0)} seconds will now take about ${fmt(r.request_seconds_speculative, 0)} seconds. That saves about ${fmt(r.request_seconds_baseline - r.request_seconds_speculative, 0)} seconds on every answer${r.monthly_saving_usd > 0 ? ` and cuts machine cost by about $${fmt(r.monthly_saving_usd, 0)} a month` : ""}.`
+    : `What this means: this setup will make answers slower, not faster. An answer that took about ${fmt(r.request_seconds_baseline, 0)} seconds will take about ${fmt(r.request_seconds_speculative, 0)} seconds. Do not use these settings. Try a faster helper or fewer guesses at a time.`;
   const v = $("verdict"); v.className = "verdict " + r.verdict;
   v.innerHTML = `<div class="big">${heads[r.verdict][0]}</div><p class="meaning"><b>${meaning.split(":")[0]}:</b> ${meaning.slice(meaning.indexOf(":") + 1).trim()}</p><p>${heads[r.verdict][1]}</p>
     <p>Best draft length for these numbers: <b style="color:var(--text)">γ = ${o.gamma}</b> at ${fmt(o.speedup)}×
@@ -278,7 +278,7 @@ function render(){
     [`${fmt(r.request_seconds_speculative, 1)}s / request`, `vs ${fmt(r.request_seconds_baseline, 1)}s plain · ${fmt(r.expected_steps_per_request, 0)} steps`],
     [`${fmt(c.full_accept_prob * 100, 1)}%`, `chance all ${state.gamma} guesses accepted`],
     [r.alpha_for_1_5x === null ? "1.5× unreachable" : `α ≥ ${fmt(r.alpha_for_1_5x, 3)} for 1.5×`, r.alpha_for_2x === null ? "2× unreachable at this γ" : `α ≥ ${fmt(r.alpha_for_2x, 3)} for 2×`],
-    [`${fmt(r.cost_ratio_draft_over_target * 100, 0)}% cost ratio`, `draft step vs target step — under ~15% is healthy`],
+    [`${fmt(r.cost_ratio_draft_over_target * 100, 0)}% cost ratio`, `draft step vs target step. Under about 15% is healthy`],
   ];
   $("kpis").innerHTML = kpis.map(([v2, l]) => `<div class="kpi"><div class="v">${v2}</div><div class="l">${l}</div></div>`).join("");
 
@@ -296,11 +296,11 @@ function render(){
   const advice = [];
   if (o.gamma !== state.gamma) advice.push(`Switch γ from <b>${state.gamma} to ${o.gamma}</b>: ${fmt(c.speedup)}× → <b>${fmt(o.speedup)}×</b>, saving $${fmt(r.cost_per_million_speculative - r.cost_per_million_optimal)} per 1M tokens.`);
   else advice.push(`Your γ = ${state.gamma} is already the optimum for α = ${fmt(state.alpha)}. Longer guesses would mostly be thrown away (${fmt(c.wasted_draft_tokens)} of ${state.gamma} already are).`);
-  if (r.break_even_alpha !== null) advice.push(`You break even at <b>α ≥ ${fmt(r.break_even_alpha, 3)}</b>. ${state.alpha > r.break_even_alpha + 0.1 ? "You have a comfortable margin." : "Your margin is thin — measure α on real traffic, not a demo prompt."}`);
-  else advice.push(`<b>No acceptance rate saves this setup</b> — even perfect guesses cannot beat plain decoding because the draft/verify cost is too high. Use a smaller draft model.`);
-  if (r.cost_ratio_draft_over_target > 0.2) advice.push(`Your draft costs <b>${fmt(r.cost_ratio_draft_over_target * 100, 0)}%</b> of a target step. Healthy setups are under ~15% — a smaller or quantised draft usually beats a smarter one.`);
-  if (state.alpha < 0.6) advice.push(`α = ${fmt(state.alpha)} is low: most guesses die early. Domain-tune the draft on your traffic, or use a draft from the same family/tokeniser as the target.`);
-  if (r.monthly_saving_usd > 0) advice.push(`At ${fmt(state.requests_per_day, 0)} requests/day this frees <b>${fmt(r.gpu_hours_per_day_baseline - r.gpu_hours_per_day_speculative, 1)} GPU-hours/day</b> (~$${fmt(r.monthly_saving_usd, 0)}/month) — or serves the same load with fewer GPUs.`);
+  if (r.break_even_alpha !== null) advice.push(`You break even at <b>α ≥ ${fmt(r.break_even_alpha, 3)}</b>. ${state.alpha > r.break_even_alpha + 0.1 ? "You have a comfortable margin." : "Your margin is thin. Measure α on real traffic, not a demo prompt."}`);
+  else advice.push(`<b>No acceptance rate saves this setup.</b> Even perfect guesses cannot beat plain decoding because the draft/verify cost is too high. Use a smaller draft model.`);
+  if (r.cost_ratio_draft_over_target > 0.2) advice.push(`Your draft costs <b>${fmt(r.cost_ratio_draft_over_target * 100, 0)}%</b> of a target step. Healthy setups are under about 15%. A smaller or quantised draft usually beats a smarter one.`);
+  if (state.alpha < 0.6) advice.push(`α = ${fmt(state.alpha)} is low: most guesses die early. Domain-tune the draft on your traffic or use a draft from the same family/tokeniser as the target.`);
+  if (r.monthly_saving_usd > 0) advice.push(`At ${fmt(state.requests_per_day, 0)} requests/day this frees <b>${fmt(r.gpu_hours_per_day_baseline - r.gpu_hours_per_day_speculative, 1)} GPU-hours/day</b> (about $${fmt(r.monthly_saving_usd, 0)}/month). Or it serves the same load with fewer GPUs.`);
   $("advice").innerHTML = advice.map(a => `<li>${a}</li>`).join("");
   drawChart(r);
 }
@@ -326,7 +326,7 @@ function drawChart(r){
 
 function reportText(){
   const r = last, c = r.chosen;
-  return [`SpecForge — speculative decoding plan`,
+  return [`SpecForge: speculative decoding plan`,
     `Verdict: ${r.verdict} · speedup ${fmt(c.speedup)}x at alpha=${state.alpha}, gamma=${state.gamma}`,
     `Tokens/step ${fmt(c.expected_tokens)} (wasted ${fmt(c.wasted_draft_tokens)}) · ${fmt(c.tokens_per_sec,1)} tok/s vs ${fmt(r.baseline_tokens_per_sec,1)} plain`,
     `Optimal gamma ${r.optimal.gamma} (${fmt(r.optimal.speedup)}x) · break-even alpha ${r.break_even_alpha === null ? "unreachable" : fmt(r.break_even_alpha,3)}`,
@@ -353,12 +353,12 @@ $("randomise").onclick = () => {
 $("tryExample").onclick = () => {
   state = {...PRESETS["Coding assistant"]}; syncInputs(); render();
   $("verdict").scrollIntoView({behavior: "smooth", block: "start"});
-  toast("Example chal gaya — result yahi hai, kuch type nahi karna pada");
+  toast("Example loaded. Here is the result, no typing needed");
 };
 $("share").onclick = () => {
   const q = new URLSearchParams(state).toString();
   history.replaceState(null, "", "?" + q);
-  copyText(location.href, "Share link copied — it restores these exact inputs");
+  copyText(location.href, "Share link copied. It restores these exact inputs");
 };
 $("copyReport").onclick = () => copyText(reportText(), "Report copied");
 $("copyPython").onclick = () => copyText(

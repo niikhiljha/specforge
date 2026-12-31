@@ -1,4 +1,4 @@
-"""SpecForge engine — speculative decoding planner.
+"""SpecForge engine: speculative decoding planner.
 
 A small draft model guesses the next ``gamma`` tokens; the big target model
 verifies all of them in one parallel forward pass. Accepted guesses are free
@@ -14,9 +14,9 @@ measured latencies and the per-token acceptance rate ``alpha``:
 - wasted draft tokens, full-accept probability, capacity per GPU-day
 
 Assumptions, stated plainly: acceptance is i.i.d. per token (the standard
-Leviathan et al. model), and one target verification pass over gamma+1
+Leviathan et al. model) and one target verification pass over gamma+1
 positions costs about one plain decode step plus a fixed overhead you can
-edit. Measure alpha on your own traffic — it decides everything.
+edit. Measure alpha on your own traffic. It decides everything.
 
 The same engine runs in the browser (index.html), in the Vercel serverless
 function (api/plan.py) and behind the FastAPI backend (backend/main.py).
@@ -48,7 +48,7 @@ def _step(alpha, gamma, target_ms, draft_ms, overhead_ms):
 
 
 def _alpha_for_speedup(target_speedup, gamma, target_ms, draft_ms, overhead_ms):
-    """Smallest alpha in [0,1] reaching target_speedup, or None if unreachable."""
+    """Smallest alpha in [0,1] reaching target_speedup or None if unreachable."""
     def speedup_at(a):
         return _step(a, gamma, target_ms, draft_ms, overhead_ms)["speedup"]
     if speedup_at(1.0) < target_speedup:
