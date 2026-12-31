@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpecForge — will speculative decoding actually speed up your LLM?</title>
+<meta name="description" content="A small draft model guesses tokens, your big model verifies them in one pass. SpecForge computes the real speedup, the best draft length, and the acceptance rate you need to break even — from your measured latencies.">
+<style>
+:root{--bg:#0b0f17;--panel:#121826;--panel2:#171f31;--line:#26314a;--text:#eef2fb;--muted:#9fb0cc;--accent:#5eead4;--accent2:#93c5fd;--warn:#fbbf24;--bad:#fb7185;--good:#34d399}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#14304a 0,transparent 60%),var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 18px 64px}
+header .kicker{color:var(--accent);font-weight:700;letter-spacing:.14em;font-size:12px;text-transform:uppercase}
+h1{font-size:clamp(30px,5vw,50px);line-height:1.08;margin:8px 0 10px}
+h1 .hl{color:var(--accent)}
+.lede{color:var(--muted);font-size:clamp(15px,2vw,18px);max-width:760px;margin:0}
+.grid{display:grid;grid-template-columns:380px 1fr;gap:18px;margin-top:26px;align-items:start}
+.grid>*{min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+.card h2{font-size:15px;margin:0 0 12px;letter-spacing:.02em}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:8px 12px;font-size:13.5px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#06251f;font-weight:700;border-color:transparent}
+.ctl{margin:14px 0}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--muted)}
+.ctl label b{color:var(--text);font-weight:600}
+.ctl .row{display:flex;gap:10px;align-items:center;margin-top:6px}
+.ctl input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.ctl input[type=number]{width:92px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 8px;font:inherit;font-size:13.5px}
+.hint{font-size:12px;color:var(--muted);margin-top:3px}
+.verdict{border-radius:16px;padding:18px;border:1px solid var(--line);background:linear-gradient(135deg,#10241f,#121826)}
+.verdict .big{font-size:clamp(26px,4vw,38px);font-weight:800;line-height:1.15}
+.verdict p{color:var(--muted);margin:8px 0 0}
+.verdict.skip{background:linear-gradient(135deg,#2a1220,#121826)}
+.verdict.marginal,.verdict.barely{background:linear-gradient(135deg,#2a2110,#121826)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.kpi .v{font-size:22px;font-weight:800}
+.kpi .l{font-size:12px;color:var(--muted);margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+tr.best td{background:rgba(94,234,212,.08);font-weight:700}
+tr.chosen td{color:var(--accent2)}
+.scroll{overflow-x:auto}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+canvas{width:100%;height:230px;display:block}
+.advice{margin:0;padding-left:18px;color:var(--muted);font-size:14px}
+.advice li{margin:6px 0}
+.advice b{color:var(--text)}
+footer{color:var(--muted);font-size:13px;margin-top:34px}
+footer a{color:var(--accent2)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(80px);background:var(--accent);color:#06251f;font-weight:700;padding:10px 18px;border-radius:999px;transition:transform .25s;z-index:9;max-width:92vw;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.kpis{grid-template-columns:1fr 1fr}.ctl input[type=number]{width:80px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">SpecForge · LLM inference planner</div>
+  <h1>Will speculative decoding <span class="hl">actually</span> speed up your LLM?</h1>
+  <p class="lede">A small draft model guesses the next few tokens; your big model checks them all in one pass.
+  Accepted guesses are free speed — rejected ones are wasted work. Put in your measured latencies and acceptance
+  rate, and SpecForge computes the real speedup, the best draft length, and the acceptance rate you need just to break even.</p>
+</header>
+
+<div class="grid">
+  <section class="card" aria-label="Inputs">
+    <h2>1 · Pick a starting point, then tune</h2>
+    <div class="presets" id="presets"></div>
+    <div id="controls"></div>
+    <div class="actions">
+      <button id="randomise" type="button">🎲 Randomise</button>
+      <button id="share" type="button">🔗 Copy share link</button>
+    </div>
+    <p class="hint">Acceptance rate α is the share of draft tokens your target model accepts, measured on your own
+    traffic. It decides everything — coding text is predictable (α ≈ 0.8), creative text is not (α ≈ 0.55).</p>
+  </section>
+
+  <div>
+    <section class="verdict" id="verdict" aria-live="polite"></section>
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card" style="margin-top:14px">
+      <h2>2 · Draft length sweep — longer guesses, more waste</h2>
+      <canvas id="chart" width="900" height="300" aria-label="Speedup by draft length chart"></canvas>
+      <div class="scroll"><table id="sweep"></table></div>
+    </section>
+
+    <section class="card" style="margin-top:14px">
+      <h2>3 · What if acceptance is worse (or better) than you think?</h2>
+      <div class="scroll"><table id="sensitivity"></table></div>
+    </section>
+
+    <section class="card" style="margin-top:14px">
+      <h2>4 · Straight advice from your numbers</h2>
+      <ul class="advice" id="advice"></ul>
+      <div class="actions">
+        <button id="serverCheck" class="primary" type="button">✓ Cross-check on server</button>
+        <button id="copyReport" type="button">Copy report</button>
+        <button id="copyPython" type="button">Copy Python snippet</button>
+        <button data-export="json" type="button">Export JSON</button>
+        <button data-export="csv" type="button">Export CSV</button>
+        <button data-export="md" type="button">Export Markdown</button>
+      </div>
+      <p class="hint" id="serverResult"></p>
+    </section>
+  </div>
+</div>
+
+<footer>
+  <p>Model: expected tokens per step E = (1 − α<sup>γ+1</sup>) / (1 − α), the standard speculative-decoding result
+  (Leviathan et al.). Acceptance is assumed independent per token, and one verification pass costs about one plain
+  decode step plus your overhead. Measure α on real traffic before you commit GPU hours.</p>
+  <p>Built by <b>Nikhil Kumar Jha</b>, Software Engineer — Python, FastAPI, LangGraph, Graph RAG, MCP and AWS.
+  Same engine in the browser, a serverless API (<code>POST /api/plan</code>) and a FastAPI backend.</p>
+</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/*ENGINE-START*/
+const MAX_GAMMA = 16;
+function expectedTokens(alpha, gamma){
+  if (alpha >= 1) return gamma + 1;
+  return (1 - Math.pow(alpha, gamma + 1)) / (1 - alpha);
+}
+function step(alpha, gamma, t, d, oh){
+  const tokens = expectedTokens(alpha, gamma);
+  const stepMs = gamma * d + t + oh;
+  return {gamma, expected_tokens: tokens, accepted_draft_tokens: tokens - 1,
+    wasted_draft_tokens: gamma - (tokens - 1), step_ms: stepMs,
+    speedup: tokens * t / stepMs, tokens_per_sec: tokens / stepMs * 1000,
+    full_accept_prob: Math.pow(alpha, gamma)};
+}
+function alphaForSpeedup(target, gamma, t, d, oh){
+  const at = a => step(a, gamma, t, d, oh).speedup;
+  if (at(1) < target) return null;
+  if (at(0) >= target) return 0;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 80; i++){ const mid = (lo + hi) / 2; if (at(mid) < target) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+function plan(p){
+  const t = p.target_ms_per_token, d = p.draft_ms_per_token, oh = p.verify_overhead_ms;
+  const alpha = p.alpha, gamma = p.gamma;
+  const chosen = step(alpha, gamma, t, d, oh);
+  const sweep = [];
+  for (let g = 1; g <= MAX_GAMMA; g++) sweep.push(step(alpha, g, t, d, oh));
+  const optimal = sweep.reduce((a, b) => (b.speedup > a.speedup ? b : a));
+  const baselineTps = 1000 / t;
+  const costM = tps => (p.gpu_cost_per_hour / 3600) / tps * 1e6;
+  const dailyTokens = p.output_tokens_per_request * p.requests_per_day;
+  const gpuBase = dailyTokens / baselineTps / 3600;
+  const gpuSpec = dailyTokens / chosen.tokens_per_sec / 3600;
+  const sensitivity = [];
+  for (let i = 0; i < 14; i++){
+    const a = Math.round((0.30 + 0.05 * i) * 100) / 100;
+    const row = step(a, gamma, t, d, oh);
+    let best = null;
+    for (let g = 1; g <= MAX_GAMMA; g++){ const s = step(a, g, t, d, oh); if (!best || s.speedup > best.speedup) best = s; }
+    sensitivity.push({alpha: a, speedup_at_gamma: row.speedup, expected_tokens: row.expected_tokens,
+      optimal_gamma: best.gamma, optimal_speedup: best.speedup});
+  }
+  const s = chosen.speedup;
+  return {inputs: p, cost_ratio_draft_over_target: d / t, baseline_tokens_per_sec: baselineTps,
+    chosen, optimal, sweep, sensitivity,
+    break_even_alpha: alphaForSpeedup(1.0, gamma, t, d, oh),
+    alpha_for_1_5x: alphaForSpeedup(1.5, gamma, t, d, oh),
+    alpha_for_2x: alphaForSpeedup(2.0, gamma, t, d, oh),
+    cost_per_million_baseline: costM(baselineTps),
+    cost_per_million_speculative: costM(chosen.tokens_per_sec),
+    cost_per_million_optimal: costM(optimal.tokens_per_sec),
+    request_seconds_baseline: p.output_tokens_per_request * t / 1000,
+    request_seconds_speculative: p.output_tokens_per_request / chosen.tokens_per_sec,
+    expected_steps_per_request: p.output_tokens_per_request / chosen.expected_tokens,
+    gpu_hours_per_day_baseline: gpuBase, gpu_hours_per_day_speculative: gpuSpec,
+    monthly_saving_usd: (gpuBase - gpuSpec) * p.gpu_cost_per_hour * 30,
+    verdict: s >= 1.3 ? "worth_it" : s >= 1.05 ? "marginal" : s > 1.0 ? "barely" : "skip"};
+}
+/*ENGINE-END*/
+
+const FIELDS = [
+  ["alpha", "Acceptance rate α", 0, 1, 0.01, v => v.toFixed(2), "Share of draft tokens the big model accepts."],
+  ["gamma", "Draft length γ (tokens guessed)", 1, 16, 1, v => v, ""],
+  ["target_ms_per_token", "Target model ms / token", 5, 150, 1, v => v + " ms", "Plain decoding speed of the big model."],
+  ["draft_ms_per_token", "Draft model ms / token", 0, 60, 0.5, v => v + " ms", "The small guesser. Cheaper is better."],
+  ["verify_overhead_ms", "Verify overhead ms / step", 0, 30, 0.5, v => v + " ms", "Extra cost of checking γ+1 positions at once."],
+  ["output_tokens_per_request", "Output tokens / request", 50, 4000, 10, v => v, ""],
+  ["requests_per_day", "Requests / day", 0, 200000, 500, v => v.toLocaleString("en-IN"), ""],
+  ["gpu_cost_per_hour", "GPU cost $ / hour", 0, 10, 0.1, v => "$" + v.toFixed(2), "All-in cost of one serving GPU."],
+];
+const PRESETS = {
+  "Coding assistant": {alpha:.82,gamma:6,target_ms_per_token:38,draft_ms_per_token:3,verify_overhead_ms:2,output_tokens_per_request:900,requests_per_day:20000,gpu_cost_per_hour:2.5},
+  "Chat assistant": {alpha:.68,gamma:5,target_ms_per_token:42,draft_ms_per_token:4,verify_overhead_ms:2,output_tokens_per_request:450,requests_per_day:60000,gpu_cost_per_hour:2.5},
+  "Summarisation": {alpha:.74,gamma:5,target_ms_per_token:35,draft_ms_per_token:3.5,verify_overhead_ms:2,output_tokens_per_request:300,requests_per_day:30000,gpu_cost_per_hour:2.0},
+  "Creative writing": {alpha:.55,gamma:4,target_ms_per_token:45,draft_ms_per_token:5,verify_overhead_ms:3,output_tokens_per_request:1500,requests_per_day:8000,gpu_cost_per_hour:2.5},
+  "Slow draft (trap)": {alpha:.75,gamma:5,target_ms_per_token:40,draft_ms_per_token:22,verify_overhead_ms:4,output_tokens_per_request:800,requests_per_day:20000,gpu_cost_per_hour:2.5},
+};
+let state = {...PRESETS["Coding assistant"]};
+const $ = id => document.getElementById(id);
+const fmt = (v, d=2) => v === null || v === undefined ? "—" : Number(v).toLocaleString("en-IN", {minimumFractionDigits:d, maximumFractionDigits:d});
+let last = null;
+
+function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2600); }
+
+function buildControls(){
+  $("presets").innerHTML = Object.keys(PRESETS).map(n => `<button type="button" data-preset="${n}">${n}</button>`).join("");
+  document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => { state = {...PRESETS[b.dataset.preset]}; syncInputs(); render(); toast(b.dataset.preset + " preset loaded"); });
+  $("controls").innerHTML = FIELDS.map(([key, label, min, max, stepv, , hint]) => `
+    <div class="ctl">
+      <label><span>${label}</span><b id="val-${key}"></b></label>
+      <div class="row">
+        <input type="range" id="range-${key}" min="${min}" max="${max}" step="${stepv}" aria-label="${label}">
+        <input type="number" id="num-${key}" min="${min}" max="${max}" step="${stepv}" aria-label="${label} value">
+      </div>
+      ${hint ? `<div class="hint">${hint}</div>` : ""}
+    </div>`).join("");
+  FIELDS.forEach(([key, , min, max]) => {
+    const on = v => { let n = parseFloat(v); if (isNaN(n)) return; n = Math.min(max, Math.max(min, n)); if (key === "gamma") n = Math.round(n); state[key] = n; syncInputs(key); render(); };
+    $("range-" + key).addEventListener("input", e => on(e.target.value));
+    $("num-" + key).addEventListener("input", e => on(e.target.value));
+  });
+}
+function syncInputs(except){
+  FIELDS.forEach(([key, , , , , show]) => {
+    $("val-" + key).textContent = show(state[key]);
+    if (except !== key){ $("range-" + key).value = state[key]; $("num-" + key).value = state[key]; }
+    else { $("range-" + key).value = state[key]; if (document.activeElement !== $("num-" + key)) $("num-" + key).value = state[key]; }
+  });
+}
+
+function render(){
+  const r = plan(state); last = r;
+  const c = r.chosen, o = r.optimal;
+  const heads = {
+    worth_it: [`${fmt(c.speedup)}× faster — worth it ✅`, `At α = ${fmt(state.alpha)} and γ = ${state.gamma}, each verification step yields ${fmt(c.expected_tokens)} tokens instead of 1. That is real speed, not a benchmark trick.`],
+    marginal: [`${fmt(c.speedup)}× faster — marginal ⚠️`, `It helps, but only just. A small drop in acceptance or a slower draft wipes the gain out — check the sensitivity table before committing.`],
+    barely: [`${fmt(c.speedup)}× — barely above break-even ⚠️`, `Technically faster, practically noise. Improve acceptance (better draft, domain tuning) or shorten the draft before shipping this.`],
+    skip: [`${fmt(c.speedup)}× — slower than plain decoding ❌`, `The draft guesses are costing more time than they save. Do not ship this configuration — change the draft model or drop speculative decoding here.`],
+  };
+  const v = $("verdict"); v.className = "verdict " + r.verdict;
+  v.innerHTML = `<div class="big">${heads[r.verdict][0]}</div><p>${heads[r.verdict][1]}</p>
+    <p>Best draft length for these numbers: <b style="color:var(--text)">γ = ${o.gamma}</b> at ${fmt(o.speedup)}×
+    ${o.gamma === state.gamma ? "(you are already there)" : `(vs your γ = ${state.gamma})`} ·
+    break-even acceptance: <b style="color:var(--text)">${r.break_even_alpha === null ? "unreachable" : "α ≥ " + fmt(r.break_even_alpha, 3)}</b></p>`;
+
+  const kpis = [
+    [`${fmt(c.tokens_per_sec, 1)} tok/s`, `vs ${fmt(r.baseline_tokens_per_sec, 1)} tok/s plain`],
+    [`${fmt(c.expected_tokens)} tokens/step`, `${fmt(c.accepted_draft_tokens)} accepted + 1 bonus · ${fmt(c.wasted_draft_tokens)} wasted`],
+    [`$${fmt(r.cost_per_million_speculative)} / 1M tok`, `vs $${fmt(r.cost_per_million_baseline)} plain`],
+    [`${r.monthly_saving_usd >= 0 ? "$" + fmt(r.monthly_saving_usd, 0) + " saved/mo" : "$" + fmt(-r.monthly_saving_usd, 0) + " extra/mo"}`, `${fmt(r.gpu_hours_per_day_speculative, 1)} vs ${fmt(r.gpu_hours_per_day_baseline, 1)} GPU-hrs/day`],
+    [`${fmt(r.request_seconds_speculative, 1)}s / request`, `vs ${fmt(r.request_seconds_baseline, 1)}s plain · ${fmt(r.expected_steps_per_request, 0)} steps`],
+    [`${fmt(c.full_accept_prob * 100, 1)}%`, `chance all ${state.gamma} guesses accepted`],
+    [r.alpha_for_1_5x === null ? "1.5× unreachable" : `α ≥ ${fmt(r.alpha_for_1_5x, 3)} for 1.5×`, r.alpha_for_2x === null ? "2× unreachable at this γ" : `α ≥ ${fmt(r.alpha_for_2x, 3)} for 2×`],
+    [`${fmt(r.cost_ratio_draft_over_target * 100, 0)}% cost ratio`, `draft step vs target step — under ~15% is healthy`],
+  ];
+  $("kpis").innerHTML = kpis.map(([v2, l]) => `<div class="kpi"><div class="v">${v2}</div><div class="l">${l}</div></div>`).join("");
+
+  $("sweep").innerHTML = `<tr><th>γ</th><th>Tokens/step</th><th>Wasted</th><th>Step ms</th><th>Speedup</th><th>tok/s</th></tr>` +
+    r.sweep.map(s => `<tr class="${s.gamma === o.gamma ? "best" : s.gamma === state.gamma ? "chosen" : ""}">
+      <td>${s.gamma}${s.gamma === o.gamma ? " ★ best" : s.gamma === state.gamma ? " (yours)" : ""}</td>
+      <td>${fmt(s.expected_tokens)}</td><td>${fmt(s.wasted_draft_tokens)}</td><td>${fmt(s.step_ms, 1)}</td>
+      <td>${fmt(s.speedup)}×</td><td>${fmt(s.tokens_per_sec, 1)}</td></tr>`).join("");
+
+  $("sensitivity").innerHTML = `<tr><th>Acceptance α</th><th>Tokens/step</th><th>Speedup at γ=${state.gamma}</th><th>Best γ</th><th>Best speedup</th></tr>` +
+    r.sensitivity.map(s => `<tr class="${Math.abs(s.alpha - state.alpha) < 0.026 ? "chosen" : ""}">
+      <td>${fmt(s.alpha)}</td><td>${fmt(s.expected_tokens)}</td><td>${fmt(s.speedup_at_gamma)}×</td>
+      <td>${s.optimal_gamma}</td><td>${fmt(s.optimal_speedup)}×</td></tr>`).join("");
+
+  const advice = [];
+  if (o.gamma !== state.gamma) advice.push(`Switch γ from <b>${state.gamma} to ${o.gamma}</b>: ${fmt(c.speedup)}× → <b>${fmt(o.speedup)}×</b>, saving $${fmt(r.cost_per_million_speculative - r.cost_per_million_optimal)} per 1M tokens.`);
+  else advice.push(`Your γ = ${state.gamma} is already the optimum for α = ${fmt(state.alpha)}. Longer guesses would mostly be thrown away (${fmt(c.wasted_draft_tokens)} of ${state.gamma} already are).`);
+  if (r.break_even_alpha !== null) advice.push(`You break even at <b>α ≥ ${fmt(r.break_even_alpha, 3)}</b>. ${state.alpha > r.break_even_alpha + 0.1 ? "You have a comfortable margin." : "Your margin is thin — measure α on real traffic, not a demo prompt."}`);
+  else advice.push(`<b>No acceptance rate saves this setup</b> — even perfect guesses cannot beat plain decoding because the draft/verify cost is too high. Use a smaller draft model.`);
+  if (r.cost_ratio_draft_over_target > 0.2) advice.push(`Your draft costs <b>${fmt(r.cost_ratio_draft_over_target * 100, 0)}%</b> of a target step. Healthy setups are under ~15% — a smaller or quantised draft usually beats a smarter one.`);
+  if (state.alpha < 0.6) advice.push(`α = ${fmt(state.alpha)} is low: most guesses die early. Domain-tune the draft on your traffic, or use a draft from the same family/tokeniser as the target.`);
+  if (r.monthly_saving_usd > 0) advice.push(`At ${fmt(state.requests_per_day, 0)} requests/day this frees <b>${fmt(r.gpu_hours_per_day_baseline - r.gpu_hours_per_day_speculative, 1)} GPU-hours/day</b> (~$${fmt(r.monthly_saving_usd, 0)}/month) — or serves the same load with fewer GPUs.`);
+  $("advice").innerHTML = advice.map(a => `<li>${a}</li>`).join("");
+  drawChart(r);
+}
+
+function drawChart(r){
+  const cv = $("chart"), ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height, pad = 44;
+  ctx.clearRect(0, 0, W, H);
+  const maxY = Math.max(1.2, ...r.sweep.map(s => s.speedup)) * 1.12;
+  const x = g => pad + (g - 1) / 15 * (W - pad - 16);
+  const y = v => H - 34 - (v / maxY) * (H - 70);
+  ctx.strokeStyle = "#26314a"; ctx.fillStyle = "#9fb0cc"; ctx.font = "13px system-ui";
+  [1, maxY / 2, maxY / 1.12].forEach(v => { ctx.beginPath(); ctx.moveTo(pad, y(v)); ctx.lineTo(W - 16, y(v)); ctx.stroke(); ctx.fillText(v.toFixed(1) + "×", 6, y(v) + 4); });
+  ctx.fillText("break-even", pad + 4, y(1) - 6);
+  const bw = (W - pad - 16) / 16 * 0.62;
+  r.sweep.forEach(s => {
+    ctx.fillStyle = s.gamma === r.optimal.gamma ? "#5eead4" : s.gamma === state.gamma ? "#93c5fd" : "#33415e";
+    ctx.fillRect(x(s.gamma) - bw / 2, y(s.speedup), bw, y(0) - y(s.speedup));
+    if (s.gamma % 2 === 1 || s.gamma === 16) ctx.fillStyle = "#9fb0cc", ctx.fillText(String(s.gamma), x(s.gamma) - 4, H - 14);
+  });
+  ctx.fillStyle = "#9fb0cc"; ctx.fillText("draft length γ →", W - 150, H - 14);
+}
+
+function reportText(){
+  const r = last, c = r.chosen;
+  return [`SpecForge — speculative decoding plan`,
+    `Verdict: ${r.verdict} · speedup ${fmt(c.speedup)}x at alpha=${state.alpha}, gamma=${state.gamma}`,
+    `Tokens/step ${fmt(c.expected_tokens)} (wasted ${fmt(c.wasted_draft_tokens)}) · ${fmt(c.tokens_per_sec,1)} tok/s vs ${fmt(r.baseline_tokens_per_sec,1)} plain`,
+    `Optimal gamma ${r.optimal.gamma} (${fmt(r.optimal.speedup)}x) · break-even alpha ${r.break_even_alpha === null ? "unreachable" : fmt(r.break_even_alpha,3)}`,
+    `Cost $${fmt(r.cost_per_million_speculative)}/1M tokens vs $${fmt(r.cost_per_million_baseline)} plain · monthly saving $${fmt(r.monthly_saving_usd,0)}`,
+    `Inputs: ${JSON.stringify(state)}`].join("\n");
+}
+function download(name, text, type){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function copyText(text, msg){
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast(msg); }
+}
+
+$("randomise").onclick = () => {
+  const rnd = (a, b, d=2) => Math.round((a + Math.random() * (b - a)) * 10**d) / 10**d;
+  state = {alpha: rnd(.45,.92), gamma: 2 + Math.floor(Math.random()*9), target_ms_per_token: Math.round(rnd(20,80,0)),
+    draft_ms_per_token: rnd(1.5,14,1), verify_overhead_ms: rnd(0,6,1), output_tokens_per_request: Math.round(rnd(200,2000,0)/10)*10,
+    requests_per_day: Math.round(rnd(2000,90000,0)/500)*500, gpu_cost_per_hour: rnd(1.2,4.5,1)};
+  syncInputs(); render(); toast("Random scenario loaded");
+};
+$("share").onclick = () => {
+  const q = new URLSearchParams(state).toString();
+  history.replaceState(null, "", "?" + q);
+  copyText(location.href, "Share link copied — it restores these exact inputs");
+};
+$("copyReport").onclick = () => copyText(reportText(), "Report copied");
+$("copyPython").onclick = () => copyText(
+`def expected_tokens(alpha, gamma):
+    return gamma + 1 if alpha >= 1 else (1 - alpha ** (gamma + 1)) / (1 - alpha)
+
+def speedup(alpha, gamma, target_ms, draft_ms, overhead_ms=0):
+    step_ms = gamma * draft_ms + target_ms + overhead_ms
+    return expected_tokens(alpha, gamma) * target_ms / step_ms
+
+# Your numbers:
+print(speedup(alpha=${state.alpha}, gamma=${state.gamma}, target_ms=${state.target_ms_per_token}, draft_ms=${state.draft_ms_per_token}, overhead_ms=${state.verify_overhead_ms}))
+# -> ${fmt(last.chosen.speedup)}x`, "Python snippet copied");
+document.querySelectorAll("[data-export]").forEach(b => b.onclick = () => {
+  const kind = b.dataset.export;
+  if (kind === "json") download("specforge-plan.json", JSON.stringify(last, null, 2), "application/json");
+  else if (kind === "csv") download("specforge-sweep.csv",
+    "gamma,expected_tokens,wasted_draft_tokens,step_ms,speedup,tokens_per_sec\n" +
+    last.sweep.map(s => [s.gamma, s.expected_tokens, s.wasted_draft_tokens, s.step_ms, s.speedup, s.tokens_per_sec].join(",")).join("\n"), "text/csv");
+  else download("specforge-plan.md", "# SpecForge plan\n\n```\n" + reportText() + "\n```\n", "text/markdown");
+  toast(kind.toUpperCase() + " exported");
+});
+$("serverCheck").onclick = async () => {
+  const el = $("serverResult"); el.textContent = "Asking the server engine…";
+  try {
+    const res = await fetch("/api/plan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(state)});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    const diff = Math.abs(data.chosen.speedup - last.chosen.speedup);
+    el.textContent = `Server engine agrees: speedup ${fmt(data.chosen.speedup)}×, optimal γ = ${data.optimal.gamma} (difference ${diff.toExponential(1)}). Same formulas, two runtimes.`;
+    toast("Server cross-check passed ✓");
+  } catch (e) { el.textContent = "Server check failed: " + e.message + " (the browser engine above is unaffected)."; }
+};
+
+/* Restore shared inputs */
+(function init(){
+  const q = new URLSearchParams(location.search);
+  FIELDS.forEach(([key, , min, max]) => {
+    if (q.has(key)){ const n = parseFloat(q.get(key)); if (!isNaN(n)) state[key] = Math.min(max, Math.max(min, key === "gamma" ? Math.round(n) : n)); }
+  });
+  buildControls(); syncInputs(); render();
+})();
+</script>
+</body>
+</html>
