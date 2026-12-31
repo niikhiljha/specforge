@@ -2,11 +2,15 @@
 
 **Live: https://specforge-rho.vercel.app**
 
-A small draft model guesses the next few tokens; your big model verifies them
-all in one parallel pass. Accepted guesses are free speed — rejected ones are
-wasted work. SpecForge tells you, from your measured latencies and acceptance
-rate, whether speculative decoding will actually speed up your LLM serving, by
-how much, and where it breaks.
+**AI ko tez jawab dene ka jugaad chalega ya nahi, pehle jaan lo.**
+
+Maan lo tumhare paas ek coding chatbot hai jo ek jawab dene me lagbhag 34
+second leta hai. Ek chhota helper AI uske agle shabd guess karke de, to wahi
+jawab lagbhag 13 second me aa sakta hai — lekin sirf tab, jab guesses aksar
+sahi niklein. SpecForge tumhare numbers se bata deta hai ki ye jugaad
+(speculative decoding) tumhare kaam ka hai ya nahi, kitna tez karega, aur
+kahan tootega. Live page par ek click me example chalta hai — kuch type nahi
+karna.
 
 ## What it computes
 
